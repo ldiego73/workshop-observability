@@ -1,0 +1,55 @@
+api:
+  enabled: true
+  address: 127.0.0.1:8686
+  playground: false
+
+sources:
+  docker_logs:
+    type: docker_logs
+    include_images:
+      - "observability-golang-service"
+      - "observability-nodejs-service"
+      - "observability-python-service"
+    include_labels:
+      - "service"
+      - "environment"
+
+transforms:
+  parse_logs:
+    type: remap
+    inputs: ["docker_logs"]
+    source: |
+      # Parse JSON logs if possible
+      if is_string(.message) {
+        parsed, err = parse_json(.message)
+        if err == null && is_object(parsed) {
+          . = merge!(., parsed)
+        }
+      }
+      
+      # Extract service name from container name or labels
+      .service = .label.service || .container_name || "unknown"
+      .environment = .label.environment || "development"
+      
+      # Ensure timestamp is properly formatted
+      .timestamp = now()
+      
+      # Add log level if not present
+      if !exists(.level) {
+        .level = "info"
+      }
+
+sinks:
+  loki:
+    type: loki
+    inputs: ["parse_logs"]
+    endpoint: http://loki:3100
+    encoding:
+      codec: json
+    labels:
+      service: "{{ service }}"
+      environment: "{{ environment }}"
+      container: "{{ container_name }}"
+      level: "{{ level }}"
+    remove_label_fields: true
+    remove_timestamp: false
