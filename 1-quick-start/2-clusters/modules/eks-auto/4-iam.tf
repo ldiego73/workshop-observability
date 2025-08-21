@@ -30,6 +30,11 @@ resource "aws_iam_role_policy_attachment" "node_AmazonEC2ContainerRegistryPullOn
   role       = aws_iam_role.node.name
 }
 
+resource "aws_iam_role_policy_attachment" "node_AmazonEC2ContainerRegistryReadOnly" {
+  policy_arn = "arn:aws:iam::aws:policy/AmazonEC2ContainerRegistryReadOnly"
+  role       = aws_iam_role.node.name
+}
+
 # eks-auth:AssumeRoleForPodIdentity, create policy
 resource "aws_iam_role_policy" "node_eks_auth_AssumeRoleForPodIdentity" {
   name = "node-eks-auth-AssumeRoleForPodIdentity"

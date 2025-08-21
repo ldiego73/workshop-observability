@@ -1,0 +1,44 @@
+---
+apiVersion: eks.amazonaws.com/v1
+kind: NodeClass
+metadata:
+  name: arm64
+spec:
+  role: services-node-role
+  subnetSelectorTerms:
+    - tags:
+        karpenter.sh/discovery: "automode"
+  securityGroupSelectorTerms:
+    - tags:
+        aws:eks:cluster-name: services
+---
+apiVersion: karpenter.sh/v1
+kind: NodePool
+metadata:
+  name: arm64
+spec:
+  template:
+    spec:
+      nodeClassRef:
+        group: eks.amazonaws.com
+        kind: NodeClass
+        name: arm64
+      requirements:
+        - key: "eks.amazonaws.com/instance-category"
+          operator: In
+          values: ["c", "m", "r"]
+        - key: "eks.amazonaws.com/instance-cpu"
+          operator: In
+          values: ["2", "4", "8", "16", "32"]
+        - key: "kubernetes.io/arch"
+          operator: In
+          values: ["arm64"]
+      taints:
+        - key: "arm64"
+          value: "true"
+          effect: "NoSchedule"
+  limits:
+    cpu: 1000
+  disruption:
+    consolidationPolicy: WhenEmpty
+    consolidateAfter: 30s
