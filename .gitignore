@@ -1,0 +1,20 @@
+# Terraform
+.terraform/
+.terraform.tfstate.lock.info
+terraform.tfstate.backup
+.terraform.lock.hcl
+terraform.tfstate
+
+# PEM
+*.pem
+
+# Node
+node_modules/
+
+# Python
+.venv/
+.mypy_cache/
+
+# Other
+.DS_Store
+tmp.md

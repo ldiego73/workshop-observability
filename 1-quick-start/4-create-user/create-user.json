@@ -1,0 +1,138 @@
+{
+  "name": "Create User",
+  "nodes": [
+    {
+      "parameters": {
+        "formTitle": "User registration",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "Full Name",
+              "placeholder": "Full Name",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "User Name",
+              "placeholder": "User Name",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Email",
+              "fieldType": "email",
+              "placeholder": "Email",
+              "requiredField": true
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.formTrigger",
+      "typeVersion": 2.2,
+      "position": [
+        0,
+        0
+      ],
+      "id": "ca03afc0-9f44-4277-a67c-687a0a9dd1a1",
+      "name": "On form submission",
+      "webhookId": "4333ceb1-c8b0-4932-a953-79c1f20edc55"
+    },
+    {
+      "parameters": {
+        "command": "=#!/bin/bash\n\nexport AWS_PROFILE=sandbox_admin \n\nUSERNAME=\"{{ $json['User Name'] }}\"\n\n# Check if user exists\nif aws iam get-user --user-name \"$USERNAME\" 2>/dev/null; then\n    USER_STATUS=\"existing\"\nelse\n    # Create user and add to admin group\n    aws iam create-user --user-name \"$USERNAME\" --path \"/\" >/dev/null 2>&1\n    aws iam add-user-to-group --user-name \"$USERNAME\" --group-name \"admin\" >/dev/null 2>&1\n    USER_STATUS=\"new\"\nfi\n\n# Generate access keys\nACCESS_KEY_JSON=$(aws iam create-access-key --user-name \"$USERNAME\" --output json)\n\n# Extract values and output clean JSON\nACCESS_KEY=$(echo \"$ACCESS_KEY_JSON\" | jq -r '.AccessKey.AccessKeyId')\nSECRET_KEY=$(echo \"$ACCESS_KEY_JSON\" | jq -r '.AccessKey.SecretAccessKey')\n\necho \"{\n    \\\"success\\\": true,\n    \\\"username\\\": \\\"$USERNAME\\\",\n    \\\"user_status\\\": \\\"$USER_STATUS\\\",\n    \\\"access_key_id\\\": \\\"$ACCESS_KEY\\\",\n    \\\"secret_access_key\\\": \\\"$SECRET_KEY\\\",\n    \\\"group_assigned\\\": \\\"admin\\\",\n    \\\"email\\\": \\\"{{ $json.Email }}\\\"\n}\"\n\n"
+      },
+      "type": "n8n-nodes-base.executeCommand",
+      "typeVersion": 1,
+      "position": [
+        224,
+        0
+      ],
+      "id": "c06cd530-c1f4-47e9-9e47-ae993a4bd483",
+      "name": "Execute Command"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "// Add a new field called 'myNewField' to the JSON of the item\nlet stdout = $input.item.json.stdout\n\nstdout = stdout\n  .replaceAll(\"\\n\", \"\")\n  .replaceAll(\"    \", \"\")\n  .trim();\n\nreturn JSON.parse(stdout);"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        432,
+        0
+      ],
+      "id": "865add97-4a68-40ac-97fa-9902d54bf8cc",
+      "name": "Create User"
+    },
+    {
+      "parameters": {
+        "fromEmail": "lfdiego7@gmail.com",
+        "toEmail": "={{ $json.email }}",
+        "subject": "=🔐 AWS Account Created - {{ $json.username }}",
+        "html": "=<!DOCTYPE html>\n<html>\n<head>\n    <style>\n        body { font-family: Arial, sans-serif; line-height: 1.6; color: #333; }\n        .container { max-width: 600px; margin: 0 auto; padding: 20px; }\n        .header { background: #4a90e2; color: white; padding: 20px; text-align: center; border-radius: 5px; }\n        .credentials { background: #f9f9f9; padding: 20px; margin: 20px 0; border-radius: 5px; }\n        .warning { background: #fff3cd; padding: 15px; margin: 20px 0; border-radius: 5px; border-left: 4px solid #ffc107; }\n        table { width: 100%; border-collapse: collapse; }\n        td { padding: 10px; border-bottom: 1px solid #ddd; }\n        .label { font-weight: bold; }\n        .value { font-family: monospace; background: white; padding: 5px; }\n    </style>\n</head>\n<body>\n    <div class=\"container\">\n        <div class=\"header\">\n            <h1>🔐 AWS Account Created</h1>\n            <p>Welcome {{ $json.username }}!</p>\n        </div>\n        \n        <div class=\"credentials\">\n            <h3>Your AWS Credentials</h3>\n            <table>\n                <tr><td class=\"label\">Username:</td><td class=\"value\">{{ $json.username }}</td></tr>\n                <tr><td class=\"label\">Access Key ID:</td><td class=\"value\">{{ $json.access_key_id }}</td></tr>\n                <tr><td class=\"label\">Secret Access Key:</td><td class=\"value\">{{ $json.secret_access_key }}</td></tr>\n                <tr><td class=\"label\">Group:</td><td class=\"value\">{{ $json.group_assigned }}</td></tr>\n                <tr><td class=\"label\">Status:</td><td class=\"value\">{{ $json.user_status }}</td></tr>\n            </table>\n        </div>\n        \n        <div class=\"warning\">\n            <h3>⚠️ Security Notice</h3>\n            <ul>\n                <li>Keep these credentials secure</li>\n                <li>Do not share via email or chat</li>\n                <li>Store in a password manager</li>\n                <li>Report any suspicious activity</li>\n            </ul>\n        </div>\n        \n        <p>Best regards,<br><strong>IT Team</strong></p>\n    </div>\n</body>\n</html>",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        640,
+        0
+      ],
+      "id": "6fba9a09-8f35-4186-980c-0a29ca210a1f",
+      "name": "Send email",
+      "webhookId": "13cc47ce-2653-415b-85d6-65f6e032e6e1",
+      "credentials": {
+        "smtp": {
+          "id": "XkZKmkmgdWWhEGVk",
+          "name": "SMTP account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "On form submission": {
+      "main": [
+        [
+          {
+            "node": "Execute Command",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Execute Command": {
+      "main": [
+        [
+          {
+            "node": "Create User",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create User": {
+      "main": [
+        [
+          {
+            "node": "Send email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "ccb7c7c5-0063-4d51-ba5b-c81754659018",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "02dffa0440d59801fe4a910f55842026ee6b7f52fc03f313cb5aff1fc3921e17"
+  },
+  "id": "PdUq12HF6X6dSSF4",
+  "tags": []
+}
