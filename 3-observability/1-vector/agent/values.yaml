@@ -1,0 +1,96 @@
+role: "Agent"
+
+dataDir: "/var/lib/vector"
+logLevel: "info"
+
+tolerations:
+  - operator: "Exists"
+
+service:
+  ports:
+    - name: prom-exporter
+      port: 9090
+      protocol: TCP
+
+customConfig:
+  data_dir: "/var/lib/vector"
+
+  sources:
+    kubernetes_logs:
+      type: kubernetes_logs
+      exclude_paths_glob_patterns:
+        - "/var/log/pods/*/*/*.gz"
+        - "/var/log/pods/*/*/*.tmp"
+      extra_field_selector: "metadata.namespace=apps"
+      extra_namespace_label_selector: "vector.dev/exclude!=true,k8s-app!=filebeat,app.kubernetes.io/name!=loki"
+      self_node_name: $${VECTOR_SELF_NODE_NAME}
+
+    internal_metrics:
+      type: internal_metrics
+
+  transforms:
+    parse_json:
+      type: remap
+      inputs:
+        - kubernetes_logs
+      source: |
+        .json = false
+
+        if is_object(.message) {
+          .json = true
+        } else if is_string(.message) && starts_with(string!(.message), "{") {
+          .json = true
+
+          original_message = .message
+          parsed = parse_json(original_message) ?? null
+
+          if !is_null(parsed) {
+            del(.message)
+
+            . = merge!(., parsed)
+          }
+        }
+
+    extract_metadata:
+      type: remap
+      inputs:
+        - parse_json
+      source: |
+        .namespace = .kubernetes.pod_namespace
+
+        .app_name = .kubernetes.pod_labels."app.kubernetes.io/name"
+        .app_uid = .kubernetes.pod_uid
+        .app_ip = .kubernetes.pod_ip
+
+        .node_arch = .kubernetes.node_labels."kubernetes.io/arch"
+        .node_name = .kubernetes.pod_node_name
+        .node_os = .kubernetes.node_labels."kubernetes.io/os"
+        .node_capacity_type = .kubernetes.node_labels."eks.amazonaws.com/capacityType"
+        .node_zone = .kubernetes.node_labels."topology.kubernetes.io/zone"
+        .node_instance_type = .kubernetes.node_labels."node.kubernetes.io/instance-type"
+
+        .container_name = .kubernetes.container_name
+        .container_image = .kubernetes.container_image
+
+        del(.kubernetes)
+
+  sinks:
+    vector:
+      type: vector
+      inputs:
+        - extract_metadata
+      address: vector-aggregator:6000
+      compression: true
+      batch:
+        max_bytes: 2097152 # 2MB
+        max_events: 2000 # per batch
+        timeout_secs: 5 # flush after 10 seconds
+      request:
+        timeout_secs: 60
+        retry_attempts: 10
+        retry_initial_backoff_secs: 2
+        retry_max_duration_secs: 300 # 5 minutes
+      buffer:
+        type: disk
+        max_size: 536870912 # 512MB
+        when_full: "block"

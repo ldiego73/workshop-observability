@@ -1,0 +1,59 @@
+env:
+  # Anonymous authentication settings
+  GF_AUTH_ANONYMOUS_ENABLED: "false"
+  # Basic authentication settings
+  GF_AUTH_BASIC_ENABLED: "true"
+  # User settings
+  GF_USERS_ALLOW_SIGN_UP: "false"
+  GF_USERS_AUTO_ASSIGN_ORG: "true"
+  GF_USERS_AUTO_ASSIGN_ORG_ROLE: "Editor"
+  GF_USERS_VIEWERS_CAN_EDIT: "true"
+  GF_USERS_EDITORS_CAN_ADMIN: "false"
+  # Feature toggles
+  GF_FEATURE_TOGGLES_ENABLE: "regressionTransformation"
+
+envValueFrom:
+  NAMESPACE:
+    fieldRef:
+      fieldPath: metadata.namespace
+
+datasources:
+  datasources.yaml:
+    apiVersion: 1
+    datasources:
+      - name: kubernetes_logs
+        type: loki
+        url: http://loki:3100
+        access: proxy
+        editable: true
+        readOnly: false
+        jsonData:
+          httpHeaderName1: "X-Scope-OrgID"
+          maxLines: 1000
+          timeout: 60
+        secureJsonData:
+          httpHeaderValue1: "logs"
+
+persistence:
+  enabled: true
+
+useStatefulSet: true
+
+plugins:
+  - grafana-clock-panel
+  - grafana-simple-json-datasource
+
+affinity:
+  nodeAffinity:
+    requiredDuringSchedulingIgnoredDuringExecution:
+      nodeSelectorTerms:
+        - matchExpressions:
+            - key: kubernetes.io/arch
+              operator: In
+              values:
+                - arm64
+
+tolerations:
+  - key: "arm64"
+    value: "true"
+    effect: "NoSchedule"

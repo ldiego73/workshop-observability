@@ -1,0 +1,78 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: vector-aggregator
+  namespace: apps
+data:
+  vector.yaml: |
+    data_dir: "/var/lib/vector"
+
+    api:
+      enabled: true
+      address: 0.0.0.0:8686
+      playground: false
+
+    sources:
+      vector:
+        type: vector
+        address: 0.0.0.0:6000
+        version: "2"
+
+    transforms:
+      truncate_message:
+        type: remap
+        inputs:
+          - vector
+        source: |
+          if exists(.message) && is_string(.message) && length(string!(.message)) > 2048 {
+            truncated, err = slice(.message, 0, 2045)
+
+            if err == null {
+              .message = string!(truncated)  + "..."
+            }
+          }
+
+    sinks:
+      loki:
+        type: loki
+        inputs:
+          - truncate_message
+        compression: snappy
+        endpoint: "http://loki-gateway"
+        encoding:
+          codec: json
+        labels:
+          app_name: "{{ app_name }}"
+          namespace: "{{ namespace }}"
+          container_name: "{{ container_name }}"
+          source: kubernetes
+        structured_metadata:
+          app_ip: "{{ app_ip }}"
+          container_image: "{{ container_image }}"
+          node_arch: "{{ node_arch }}"
+          node_capacity_type: "{{ node_capacity_type }}"
+          node_name: "{{ node_name }}"
+          node_instance_type: "{{ node_instance_type }}"
+          node_os: "{{ node_os }}"
+          node_zone: "{{ node_zone }}"
+        batch:
+          max_bytes: 5242880 # 5MB
+          max_events: 5000
+          timeout_secs: 15
+        request:
+          rate_limit_num: 50
+          rate_limit_duration_secs: 1
+          retry_attempts: 5
+          retry_max_duration_secs: 120
+          retry_initial_backoff_secs: 2
+          retry_jitter_mode: "Full"
+          timeout_secs: 120
+        tenant_id: "logs"
+
+      # console:
+      #   type: console
+      #   inputs:
+      #     - truncate_message
+      #   encoding:
+      #     codec: json
+      #   target: stdout

@@ -5,6 +5,7 @@ metadata:
   namespace: apps
   labels:
     app: python
+    app.kubernetes.io/name: python
 spec:
   replicas: 1
   selector:
@@ -14,6 +15,7 @@ spec:
     metadata:
       labels:
         app: python
+        app.kubernetes.io/name: python
     spec:
       containers:
         - name: python

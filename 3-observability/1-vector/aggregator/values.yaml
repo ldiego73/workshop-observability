@@ -1,0 +1,41 @@
+role: "Aggregator"
+
+dataDir: "/var/lib/vector"
+existingConfigMaps:
+  - "vector-aggregator"
+logLevel: "info"
+
+env:
+  - name: LOKI_GATEWAY
+    value: "http://loki:3000"
+
+service:
+  ports:
+    - name: vector
+      port: 6000
+      protocol: TCP
+
+persistence:
+  enabled: true
+  storageClassName: gp3
+  accessModes:
+    - ReadWriteOnce
+  size: 1Gi
+  retentionPolicy:
+    whenDeleted: Retain
+    whenScaled: Delete
+
+affinity:
+  nodeAffinity:
+    requiredDuringSchedulingIgnoredDuringExecution:
+      nodeSelectorTerms:
+        - matchExpressions:
+            - key: kubernetes.io/arch
+              operator: In
+              values:
+                - arm64
+tolerations:
+  - key: "arm64"
+    value: "true"
+    effect: "NoSchedule"
+
